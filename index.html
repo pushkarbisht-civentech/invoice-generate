@@ -306,7 +306,7 @@ function sheet(inv){
   <div class="sh-card"><div class="sh-soft">Terms &amp; conditions</div><ol class="sh-terms">${terms.map(t=>`<li><span>${esc(t)}</span></li>`).join('')}</ol></div>
  </div>
  <div class="sh-sign"><div class="lab">For ${esc(sl.legalName)}</div>
-  <div class="img">${/^data:image\/(png|jpeg|webp);base64,/.test(sl.signatureImg??S.company.signatureImg??'')?`<img src="${esc(sl.signatureImg??S.company.signatureImg)}" alt="">`:''}</div>
+  <div class="img">${/^data:image\/(png|jpeg|webp);base64,/.test(sl.signatureImg||S.company.signatureImg||'')?`<img src="${esc(sl.signatureImg||S.company.signatureImg)}" alt="">`:''}</div>
   <div class="ln"></div><div class="as">${esc(sl.signatory||'Authorized Signatory')}</div></div>
  <div class="sh-foot"><span>${esc(sl.brand||'Civentech Software Solutions')}${sl.tagline?' · '+esc(sl.tagline):''}</span><span>${[sl.website,sl.email,sl.phone].filter(Boolean).map(esc).join(' · ')}</span></div>
  </div>`;
@@ -370,6 +370,7 @@ function refresh(){
  $('#numNote')&&($('#numNote').innerHTML=numNote());
  E.items.forEach((it,i)=>{const el=document.querySelector(`[data-amt="${i}"]`);if(el)el.textContent='₹ '+inr(r2(num(it.qty)*num(it.rate)))});
  const pi=$('#pvIn');if(pi){pi.innerHTML=sheet(E);fit()}
+ setPrint(E);
  S.draft=E;save();
 }
 function fit(){const box=$('#pvBox'),pi=$('#pvIn');if(!box||!pi)return;const sh=pi.firstElementChild;if(!sh)return;const w=box.clientWidth,sc=Math.min(1,w/sh.offsetWidth);pi.style.transform=`scale(${sc})`;box.style.height=(sh.offsetHeight*sc)+'px'}
@@ -410,12 +411,16 @@ function saveInv(){
  else{rec.id='inv-'+uid();rec.createdAt=now;S.invoices.push(rec)}
  E=clone(rec);S.draft=E;saveNow();toast(`${rec.number} saved`);return rec;
 }
-function printInv(inv){
- $('#printArea').innerHTML=sheet(inv);
+function setPrint(inv){$('#printArea').innerHTML=inv?sheet(inv):''}
+async function printInv(inv){
+ setPrint(inv);
+ const imgs=[...document.querySelectorAll('#printArea img')];
+ await Promise.all(imgs.map(i=>(i.complete?Promise.resolve():new Promise(r=>{i.onload=i.onerror=r})).then(()=>i.decode?i.decode().catch(()=>{}):0)));
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
  const t=document.title;document.title=`${inv.number}_Civentech_Invoice`;
- const done=()=>{document.title=t;window.removeEventListener('afterprint',done)};
+ const done=()=>{document.title=t;window.removeEventListener('afterprint',done);setPrint(E)};
  window.addEventListener('afterprint',done);
- setTimeout(()=>window.print(),120);
+ window.print();
 }
 
 /* ---------- history ---------- */
@@ -568,8 +573,6 @@ function render(){
 }
 function route(){const h=location.hash.slice(1);cur=VIEWS[h]?h:'new';render()}
 window.addEventListener('hashchange',route);
-window.addEventListener('beforeprint',()=>{if(!$('#printArea').innerHTML&&E)$('#printArea').innerHTML=sheet(E)});
-window.addEventListener('afterprint',()=>{$('#printArea').innerHTML=''});
 route();
 }
 </script>
